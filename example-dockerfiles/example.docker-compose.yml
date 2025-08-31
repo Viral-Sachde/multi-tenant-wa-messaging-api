@@ -1,0 +1,44 @@
+version: '3.8'
+services:
+  db:
+    image: postgres:15
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: messaging_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  waha:
+    image: devlikeapro/waha
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    environment:
+      WAHA_API_KEY: your-waha-api-key
+    volumes:
+      - waha_data:/app/sessions
+
+  api:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/messaging_db
+      WAHA_BASE_URL: http://waha:3001
+      WAHA_API_KEY: your-waha-api-key
+      JWT_SECRET: your-jwt-secret
+      REFRESH_TOKEN_SECRET: your-refresh-secret
+    depends_on:
+      - db
+      - waha
+    volumes:
+      - ./src:/app/src
+
+volumes:
+  postgres_data:
+  waha_data:

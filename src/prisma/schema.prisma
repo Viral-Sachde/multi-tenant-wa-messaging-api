@@ -1,0 +1,80 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Tenant {
+  id           String        @id @default(cuid())
+  name         String
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  messages     Message[]
+  users        User[]
+  wahaSessions WahaSession[]
+
+  @@map("tenants")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  tenantId     String   @map("tenant_id")
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         UserRole
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("users")
+}
+
+model WahaSession {
+  id                String    @id @default(cuid())
+  tenantId          String    @map("tenant_id")
+  externalSessionId String    @map("external_session_id")
+  status            String    @default("STOPPED")
+  meta              Json?
+  lastQr            String?   @map("last_qr")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  messages          Message[]
+  tenant            Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, externalSessionId])
+  @@map("waha_sessions")
+}
+
+model Message {
+  id         String           @id @default(cuid())
+  tenantId   String           @map("tenant_id")
+  sessionId  String           @map("session_id")
+  direction  MessageDirection
+  toMsisdn   String           @map("to_msisdn")
+  fromMsisdn String           @map("from_msisdn")
+  body       String
+  status     String           @default("SENT")
+  raw        Json?
+  createdAt  DateTime         @default(now()) @map("created_at")
+  session    WahaSession      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  tenant     Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
+  @@index([sessionId])
+  @@map("messages")
+}
+
+enum UserRole {
+  TENANT_ADMIN
+  MANAGER
+  AGENT
+  AUDITOR
+}
+
+enum MessageDirection {
+  IN
+  OUT
+}
